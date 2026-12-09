@@ -1,0 +1,7 @@
+JobMVN Android — APK Build Fix (9 Dec 2026)
+Only four project files changed. Extract and merge .github and app into existing jobmvn-android repository. Do not delete any other files. Do not copy to website repo.
+GitHub run #2 annotations: android:windowLightNavigationBar requires API 27 (min 26). Fixed using values-v27 plus inherited base theme. No lint bypass. Both APK and AAB workflows have SDK setup; failure-only lint report artifact added. Existing SDK/Gradle versions and app functionality retained. Nonfatal Node20 action deprecation warnings may remain.
+Commit: Fix Android API 26 theme compatibility and build diagnostics
+Push origin, then Actions > JobMVN Android APK > Run workflow > main. Do not rerun old commit or signed AAB now.
+If failure, download JobMVN-Android-Lint-Report artifact if present, otherwise copy full Build test APK log including first error. No CMD, SQL, signing keys or website update needed.
+Local checks: pure Java tests, JS syntax, YAML/XML parsing, ZIP checks. Android SDK and Gradle unavailable locally, so full lint/build not verified. Device and Play release checks still required.

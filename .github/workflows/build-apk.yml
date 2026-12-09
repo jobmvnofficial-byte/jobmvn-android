@@ -27,7 +27,7 @@ jobs:
           java -cp /tmp/jobmvn-test RoutePolicyTest
           java -cp /tmp/jobmvn-test PreflightTest
       - name: Build test APK
-        run: gradle --no-daemon :app:lintDebug :app:assembleDebug
+        run: gradle --no-daemon --console=plain :app:lintDebug :app:assembleDebug
       - name: Verify and package APK
         run: |
           mkdir -p output
@@ -39,3 +39,13 @@ jobs:
           name: JobMVN-Test-APK
           path: output/
           if-no-files-found: error
+      - name: Upload Android lint reports on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobMVN-Android-Lint-Report
+          path: |
+            app/build/reports/lint-results-*
+            app/build/intermediates/lint_intermediate_text_report/**/lint-results-*.txt
+          if-no-files-found: ignore
+          retention-days: 7

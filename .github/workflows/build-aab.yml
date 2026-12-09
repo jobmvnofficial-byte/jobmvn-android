@@ -22,6 +22,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
       - name: Install SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Local logic tests
@@ -44,7 +46,7 @@ jobs:
           trap 'rm -f "$JOBMVN_KEYSTORE"' EXIT
           umask 077
           printf '%s' "$JOBMVN_KEYSTORE_B64" | base64 --decode > "$JOBMVN_KEYSTORE"
-          gradle --no-daemon :app:lintRelease :app:bundleRelease
+          gradle --no-daemon --console=plain :app:lintRelease :app:bundleRelease
           mkdir -p output
           cp app/build/outputs/bundle/release/app-release.aab output/JobMVN-Release.aab
           jarsigner -verify output/JobMVN-Release.aab | grep -F 'jar verified.'
@@ -54,3 +56,13 @@ jobs:
           name: JobMVN-Signed-AAB
           path: output/
           if-no-files-found: error
+      - name: Upload Android lint reports on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobMVN-Android-Lint-Report
+          path: |
+            app/build/reports/lint-results-*
+            app/build/intermediates/lint_intermediate_text_report/**/lint-results-*.txt
+          if-no-files-found: ignore
+          retention-days: 7
