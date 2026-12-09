@@ -1,0 +1,23 @@
+package com.jobmvn.app;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.text.InputType;
+import android.widget.*;
+import android.view.ViewGroup;
+import java.math.BigDecimal;
+
+/** Offline tools: no network, sensitive data, or permissions. */
+final class NativeCareerTools {
+ private final Activity activity;
+ NativeCareerTools(Activity a){activity=a;}
+ private int dp(int v){return Math.round(v*activity.getResources().getDisplayMetrics().density);}
+ private LinearLayout column(){LinearLayout l=new LinearLayout(activity);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(20),dp(8),dp(20),dp(12));return l;}
+ private ScrollView scroll(LinearLayout l){ScrollView s=new ScrollView(activity);s.addView(l,new ScrollView.LayoutParams(-1,-2));return s;}
+ private TextView text(LinearLayout l,String s){TextView t=new TextView(activity);t.setText(s);t.setTextSize(15);t.setPadding(0,dp(6),0,dp(6));l.addView(t);return t;}
+ void open(){String[] items={"Document checklist / दस्तावेज सूची","Salary & OT calculator / वेतन कैलकुलेटर","Job safety checklist / भर्ती सुरक्षा"};new AlertDialog.Builder(activity).setTitle("Career tools / करियर टूल्स · Offline").setItems(items,(d,n)->{if(n==0)documents();else if(n==1)salary();else safety();}).setNegativeButton("Close / बंद",null).show();}
+ private void documents(){String[] items={"Resume copies / रिज्यूमे","Identity proof / पहचान पत्र","Qualification certificates / मार्कशीट","Photos / फोटो","Organizer registration slip, if required / रजिस्ट्रेशन स्लिप","Originals and photocopies, if required / मूल और कॉपी"};SharedPreferences p=activity.getSharedPreferences("career_checklist",0);LinearLayout l=column();text(l,"Check the official notice for exact requirements. / सही दस्तावेज आयोजक से पूछें।");for(int i=0;i<items.length;i++){final int index=i;CheckBox c=new CheckBox(activity);c.setText(items[i]);c.setChecked(p.getBoolean("item"+i,false));c.setOnCheckedChangeListener((v,on)->p.edit().putBoolean("item"+index,on).apply());l.addView(c);}new AlertDialog.Builder(activity).setTitle("General document checklist").setView(scroll(l)).setNeutralButton("Reset",(dialog,w)->{p.edit().clear().apply();documents();}).setPositiveButton("Done",null).show();}
+ private EditText number(LinearLayout l,String label){text(l,label);EditText e=new EditText(activity);e.setSingleLine(true);e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);e.setHint("0");l.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
+ private void salary(){LinearLayout l=column();EditText b=number(l,"Monthly base salary / मासिक वेतन ₹"),h=number(l,"Monthly OT hours / ओटी घंटे"),r=number(l,"OT rate per hour / दर ₹"),a=number(l,"Allowance & bonus / भत्ते ₹"),d=number(l,"Total deductions / कटौती ₹");Button calc=new Button(activity);calc.setText("Calculate / गणना");l.addView(calc);TextView out=text(l,"Enter actual rates from your employer.");calc.setOnClickListener(v->{try{BigDecimal[] x=CareerMath.estimate(b.getText().toString(),h.getText().toString(),r.getText().toString(),a.getText().toString(),d.getText().toString());out.setText("OT: ₹"+x[0]+"\nGross: ₹"+x[1]+"\nEstimated in-hand: ₹"+x[2]);}catch(IllegalArgumentException ex){out.setText(ex.getMessage());}});text(l,"Estimate only. Do not add OT again if included in base salary. / वास्तविक वेतन कंपनी की शर्तों पर निर्भर है।");new AlertDialog.Builder(activity).setTitle("Salary / OT calculator").setView(scroll(l)).setPositiveButton("Close",null).show();}
+ private void safety(){LinearLayout l=column();text(l,"Tick any warning signs you noticed. / संदिग्ध संकेत चुनें।");String[] items={"Money requested to get a job / नौकरी के लिए पैसे","OTP, password or PIN requested / OTP या PIN मांगा","Unverified personal payment account / निजी भुगतान खाता","Employer details cannot be verified / कंपनी की पुष्टि नहीं","Unusually high pay or pressure / असामान्य वेतन या दबाव"};CheckBox[] c=new CheckBox[items.length];for(int i=0;i<items.length;i++){c[i]=new CheckBox(activity);c[i].setText(items[i]);l.addView(c[i]);}Button b=new Button(activity);b.setText("Check warnings / जांचें");l.addView(b);TextView out=text(l,"");b.setOnClickListener(v->{int n=0;for(CheckBox x:c)if(x.isChecked())n++;out.setText(n>0?"Warning signs: "+n+". Do not pay or share OTP/PIN. Verify independently. / पहले पुष्टि करें।":"No selected warnings. This does not establish that the job is genuine. / नौकरी की सत्यता की गारंटी नहीं।");});text(l,"Never share banking OTP/PIN. JobMVN does not certify employers through this tool.");new AlertDialog.Builder(activity).setTitle("Job safety / भर्ती सुरक्षा").setView(scroll(l)).setPositiveButton("Close",null).show();}
+}

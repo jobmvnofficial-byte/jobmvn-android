@@ -1,0 +1,15 @@
+JobMVN 0.2.0 — actual phone checks (record date, device/Android, expected/actual, PASS/FAIL, fix and retest)
+[ ] APK builds, installs and launches with original logo; no crash on cold start, background/resume, rotation, back, keyboard, system bars.
+[ ] Home, public search, 10th/ITI filters, job detail, real salary, role links absent/blocked, expired jobs.
+[ ] Fair list/calendar/district/date, official sources, disclaimer, blog FAQ, internal links.
+[ ] Hindi/English, light/dark theme, 320–430dp and larger phone/tablet, accessibility/TalkBack, text scaling, no clipped controls.
+[ ] Social links enabled only, collapse and AI floating/bottom navigation, chat open/close; assistant factual answers and reporting path.
+[ ] Offline/retry, slow network, TLS failure blocked, server error, renderer recovery, offline native checklist, calculator and safety checklist.
+[ ] Existing email/password or OTP sign-in, CAPTCHA, reset, registration, session persistence, logout. Google option unavailable and clearly labeled, not advertised. Reviewer account accessible without external OTP, no admin or real candidate data.
+[ ] Candidate profile and user-selected photo/PDF upload, file-picker cancellation, only authorized records, save/job application status.
+[ ] Resume builder generate Hindi/English PDF, save via Android file picker, open PDF, cancel, retry, large file and no server upload for download-only feature.
+[ ] Native share strips query and private URLs; website smart share WhatsApp/Telegram opens correctly; HR dialer uses ACTION_DIAL, no automatic calls. External links open correctly, no insecure links.
+[ ] Account deletion inside app and external public page, confirm actual removal as disclosed, privacy and support accessible.
+[ ] Report inaccurate/fraudulent job or assistant response via appropriate in-app path. No false job guarantee, government affiliation or unauthorized content.
+[ ] Verify real Data Safety and privacy incl website analytics, Supabase, personal/contact data, uploads, retention and deletion. No misleading declaration of no collection.
+[ ] Test current Android 16 + older Android devices, signed AAB/Play pre-launch reports after account, fix blockers before production application.

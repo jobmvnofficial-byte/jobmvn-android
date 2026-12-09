@@ -1,0 +1,39 @@
+name: JobMVN Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Navigation and utility tests
+        run: |
+          mkdir -p /tmp/jobmvn-test
+          javac -d /tmp/jobmvn-test app/src/main/java/com/jobmvn/app/RoutePolicy.java app/src/main/java/com/jobmvn/app/CareerMath.java tests/RoutePolicyTest.java tests/PreflightTest.java
+          java -cp /tmp/jobmvn-test RoutePolicyTest
+          java -cp /tmp/jobmvn-test PreflightTest
+      - name: Build test APK
+        run: gradle --no-daemon :app:lintDebug :app:assembleDebug
+      - name: Verify and package APK
+        run: |
+          mkdir -p output
+          cp app/build/outputs/apk/debug/app-debug.apk output/JobMVN-Test.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose output/JobMVN-Test.apk
+          cd output && sha256sum JobMVN-Test.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JobMVN-Test-APK
+          path: output/
+          if-no-files-found: error

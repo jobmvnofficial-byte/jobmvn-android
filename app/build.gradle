@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.jobmvn.app'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    defaultConfig {
+        applicationId 'com.jobmvn.app'
+        minSdk 26
+        targetSdk 36
+        versionCode 3
+        versionName '0.2.0-test'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs {
+        release {
+            if (System.getenv('JOBMVN_KEYSTORE')) {
+                storeFile file(System.getenv('JOBMVN_KEYSTORE'))
+                storePassword System.getenv('JOBMVN_STORE_PASSWORD')
+                keyAlias System.getenv('JOBMVN_KEY_ALIAS')
+                keyPassword System.getenv('JOBMVN_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (System.getenv('JOBMVN_KEYSTORE')) signingConfig signingConfigs.release } }
+}
