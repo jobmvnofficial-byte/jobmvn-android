@@ -31,6 +31,9 @@ public class MainActivity extends Activity {
     private String lastPage = HOME;
     private boolean failed = false;
     private boolean firstLoad = true;
+    private boolean splashDone = true, pageReady = false;
+    private WelcomeArt welcomeArt;
+    private int pageGeneration = 0;
     private long lastAuthNotice = 0;
     private String appUiScript = "";
 
@@ -49,11 +52,12 @@ public class MainActivity extends Activity {
             }
             return insets;
         });
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         root.requestApplyInsets();
         resumeSave=new ResumeSave(this);careerTools=new NativeCareerTools(this);
         shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(8),0);bar.setBackgroundColor(Color.rgb(235,245,243));shell.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
+        ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.jobmvn_logo);brand.setContentDescription("JobMVN");brand.setScaleType(ImageView.ScaleType.FIT_CENTER);bar.addView(brand,new LinearLayout.LayoutParams(dp(100),-1));
         Button tools=new Button(this);tools.setText("Career tools");tools.setAllCaps(false);tools.setContentDescription("Career tools / करियर टूल्स, available offline");bar.addView(tools,new LinearLayout.LayoutParams(0,-1,1));tools.setOnClickListener(v->careerTools.open());
         Button share=new Button(this);share.setText("Share");share.setAllCaps(false);bar.addView(share,new LinearLayout.LayoutParams(-2,-1));share.setOnClickListener(v->sharePublic());
         web = new WebView(this); shell.addView(web,new LinearLayout.LayoutParams(-1,0,1));
@@ -70,7 +74,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon) {
                 if (!RoutePolicy.isCandidate(url)) { v.stopLoading(); if(RoutePolicy.isGoogleAuth(url))route(url); v.loadUrl(HOME); return; }
-                resumeSave.onNavigation();lastPage=url; failed=false; progress.setVisibility(View.VISIBLE);
+                resumeSave.onNavigation();lastPage=url; failed=false; pageReady=false; pageGeneration++; if(!firstLoad)showSplash(false); progress.setVisibility(View.VISIBLE);
             }
             @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
                 if (RoutePolicy.isSite(url) && !RoutePolicy.isCandidate(url)) { v.stopLoading(); v.loadUrl(HOME); toast("Candidate app only"); }
@@ -78,10 +82,12 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String url) {
                 progress.setVisibility(View.GONE);
-                if (!failed && RoutePolicy.isCandidate(url)) { firstLoad=false; overlay.setVisibility(View.GONE); }
+                if(failed || !RoutePolicy.isCandidate(url) || !url.equals(v.getUrl()))return;
+                final int generation=pageGeneration;
                 // Remove role-only links from the candidate UI. Backend role policies remain authoritative.
                 if (RoutePolicy.isCandidate(url)) v.evaluateJavascript("(function(){function hide(){document.querySelectorAll('a[href]').forEach(a=>{try{const u=new URL(a.href,location.origin);if(u.origin===location.origin&&/^\\/(admin|recruiter|employer|ai-training)(\\/|$)/i.test(u.pathname))a.hidden=true;}catch(e){}})}hide();if(!window.__jmvCandidateObserver){window.__jmvCandidateObserver=new MutationObserver(hide);window.__jmvCandidateObserver.observe(document.documentElement,{childList:true,subtree:true});}})();",null);
-                if (RoutePolicy.isCandidate(url) && !appUiScript.isEmpty()) v.evaluateJavascript(appUiScript,null);
+                if (!appUiScript.isEmpty()) v.evaluateJavascript(appUiScript,ignored->finishPage(v,generation));
+                else finishPage(v,generation);
                 CookieManager.getInstance().flush();
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e) { if(r.isForMainFrame()) showError("Internet connection unavailable. Please try again.\nइंटरनेट जांचकर फिर प्रयास करें।"); }
@@ -108,7 +114,7 @@ public class MainActivity extends Activity {
         });
         overlay = new LinearLayout(this);overlay.setOrientation(LinearLayout.VERTICAL);overlay.setGravity(Gravity.CENTER);overlay.setPadding(dp(24),dp(24),dp(24),dp(24));overlay.setBackgroundColor(Color.WHITE);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); FrameLayout.LayoutParams pp=new FrameLayout.LayoutParams(-1,dp(3),Gravity.TOP);root.addView(progress,pp);
-        showSplash();
+        showSplash(state==null);
         if(state!=null){String page=state.getString("page",HOME);web.loadUrl(RoutePolicy.isCandidate(page)?page:HOME);}else web.loadUrl(HOME);
     }
     private String loadAppUiScript(){
@@ -120,8 +126,18 @@ public class MainActivity extends Activity {
     }
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
-    private void showSplash(){overlay.removeAllViews();ImageView img=new ImageView(this);img.setImageResource(R.drawable.jobmvn_logo);img.setScaleType(ImageView.ScaleType.FIT_CENTER);img.setContentDescription("JobMVN");overlay.addView(img,new LinearLayout.LayoutParams(dp(244),dp(120)));TextView t=new TextView(this);t.setText("Loading career network…\nनौकरियां लोड हो रही हैं…");t.setGravity(Gravity.CENTER);overlay.addView(t);overlay.setVisibility(View.VISIBLE);}
-    private void showError(String message){failed=true;progress.setVisibility(View.GONE);overlay.removeAllViews();TextView t=new TextView(this);t.setText(message);t.setTextSize(16);t.setGravity(Gravity.CENTER);overlay.addView(t);Button retry=new Button(this);retry.setText("Retry / फिर कोशिश करें");retry.setOnClickListener(v->{if(web==null){recreate();return;}showSplash();web.loadUrl(RoutePolicy.isCandidate(lastPage)?lastPage:HOME);});overlay.addView(retry);Button home=new Button(this);home.setText("Home / होम");home.setOnClickListener(v->{if(web==null){recreate();return;}showSplash();web.loadUrl(HOME);});overlay.addView(home);Button offline=new Button(this);offline.setText("Offline career tools / ऑफलाइन टूल्स");offline.setOnClickListener(v->careerTools.open());overlay.addView(offline);overlay.setVisibility(View.VISIBLE);}
+    private void finishPage(WebView v,int generation){
+        if(web!=v||failed||generation!=pageGeneration)return;
+        // Ensure the injected app-only styling is drawn before revealing the WebView.
+        v.postVisualStateCallback(generation,new WebView.VisualStateCallback(){@Override public void onComplete(long requestId){if(web==v&&!failed&&generation==pageGeneration){pageReady=true;firstLoad=false;maybeReveal();}}});
+    }
+    private void maybeReveal(){if(!failed&&pageReady&&splashDone&&overlay!=null){overlay.setVisibility(View.GONE);overlay.removeAllViews();welcomeArt=null;}}
+    private void stopWelcome(){if(welcomeArt!=null){welcomeArt.stop();welcomeArt=null;}}
+    private void showSplash(boolean animated){stopWelcome();overlay.removeAllViews();overlay.setVisibility(View.VISIBLE);pageReady=false;splashDone=!animated;
+        if(animated){welcomeArt=new WelcomeArt(this);overlay.addView(welcomeArt,new LinearLayout.LayoutParams(-1,-1));welcomeArt.start(()->{splashDone=true;maybeReveal();});}
+        else {ImageView img=new ImageView(this);img.setImageResource(R.drawable.jobmvn_logo);img.setScaleType(ImageView.ScaleType.FIT_CENTER);img.setContentDescription("JobMVN");overlay.addView(img,new LinearLayout.LayoutParams(dp(244),dp(120)));}
+    }
+    private void showError(String message){stopWelcome();failed=true;pageReady=false;splashDone=true;progress.setVisibility(View.GONE);overlay.removeAllViews();TextView t=new TextView(this);t.setText(message);t.setTextSize(16);t.setGravity(Gravity.CENTER);overlay.addView(t);Button retry=new Button(this);retry.setText("Retry / फिर कोशिश करें");retry.setOnClickListener(v->{if(web==null){recreate();return;}showSplash(false);web.loadUrl(RoutePolicy.isCandidate(lastPage)?lastPage:HOME);});overlay.addView(retry);Button home=new Button(this);home.setText("Home / होम");home.setOnClickListener(v->{if(web==null){recreate();return;}showSplash(false);web.loadUrl(HOME);});overlay.addView(home);Button offline=new Button(this);offline.setText("Offline career tools / ऑफलाइन टूल्स");offline.setOnClickListener(v->careerTools.open());overlay.addView(offline);overlay.setVisibility(View.VISIBLE);}
     private void sharePublic(){String u=RoutePolicy.publicShareURL(web==null?null:web.getUrl());if(u.isEmpty()){toast("Only public job and career pages can be shared.");return;}Intent intent=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"JobMVN – Multiple Vacancy Network\n"+u);startActivity(Intent.createChooser(intent,"Share JobMVN"));}
     private boolean route(String value){
         if(RoutePolicy.isCandidate(value))return false;
@@ -137,5 +153,5 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==ResumeSave.REQUEST){resumeSave.result(result,data);return;}if(request==PICK_FILE&&fileCallback!=null){Uri u=result==RESULT_OK&&data!=null?data.getData():null;fileCallback.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);fileCallback=null;}}
     @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("page",RoutePolicy.publicShareURL(lastPage).isEmpty()?HOME:RoutePolicy.publicShareURL(lastPage));}
     @Override public void onBackPressed(){if(web!=null&&web.canGoBack()&&!failed){web.goBack();return;}new AlertDialog.Builder(this).setMessage("Exit JobMVN? / ऐप बंद करें?").setPositiveButton("Exit",(d,w)->finish()).setNegativeButton("Cancel",null).show();}
-    @Override protected void onDestroy(){if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(resumeSave!=null)resumeSave.cancel();if(web!=null){shell.removeView(web);web.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){stopWelcome();if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(resumeSave!=null)resumeSave.cancel();if(web!=null){shell.removeView(web);web.destroy();}super.onDestroy();}
 }

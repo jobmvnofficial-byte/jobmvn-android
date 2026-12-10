@@ -1,0 +1,8 @@
+JobMVN Android 0.3.0-test (versionCode 4), replace only
+Base: V0.2.0 preflight source + API26 Lint Build Fix. Keep the successful existing .github workflows and all resource styles.
+1. Extract and merge app folder into the separate jobmvn-android repository. Do not paste into website.
+2. Commit and push, run a NEW JobMVN Android APK workflow from main. It runs lint and debug assembly.
+3. Download JobMVN-Test-APK artifact, extract, install and test. Debug signing may differ between builds; if Android reports signature mismatch uninstall previous TEST APK first (local app session/settings may be lost).
+4. Test cold start, logo-only refresh, offline/retry, app back, login, sharing, resume save, account deletion, profile/settings, right rail, dark mode and small devices.
+44 existing Java logic checks pass; JS syntax passes. New native animation has not been compiled on Android SDK here. No claim of Play approval. Keep Play registration and signed AAB until actual phone testing.
+Website Update 21 should be deployed first for full visual consistency. The app uses current website plus native animation and app-only CSS.
