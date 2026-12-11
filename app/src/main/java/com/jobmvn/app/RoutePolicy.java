@@ -31,6 +31,11 @@ public final class RoutePolicy {
             return p.equals("/") || p.equals("") || p.matches("^/(jobs|candidate|auth|international|login|register|security|settings|privacy|terms|refund|about|contact|gallery|account-deletion)(/.*)?$");
         } catch (RuntimeException e) { return false; }
     }
+    public static boolean isProfileSharePage(String value) {
+        if (!isCandidate(value)) return false;
+        try { String p=URI.create(value).getPath(); return p.matches("^/(candidate|candidate/profile|candidate/settings|settings)/?$"); }
+        catch (RuntimeException e) { return false; }
+    }
     public static boolean isResumePage(String value) {
         if (!isCandidate(value)) return false;
         try { return "/jobs/resume-builder".equals(URI.create(value).getPath()); } catch(RuntimeException e) { return false; }

@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private LinearLayout shell;
+    private Button profileShare;
     private ResumeSave resumeSave;
     private NativeCareerTools careerTools;
     private LinearLayout overlay;
@@ -56,10 +57,9 @@ public class MainActivity extends Activity {
         root.requestApplyInsets();
         resumeSave=new ResumeSave(this);careerTools=new NativeCareerTools(this);
         shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(8),0);bar.setBackgroundColor(Color.rgb(235,245,243));shell.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
-        ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.jobmvn_logo);brand.setContentDescription("JobMVN");brand.setScaleType(ImageView.ScaleType.FIT_CENTER);bar.addView(brand,new LinearLayout.LayoutParams(dp(100),-1));
-        Button tools=new Button(this);tools.setText("Career tools");tools.setAllCaps(false);tools.setContentDescription("Career tools / करियर टूल्स, available offline");bar.addView(tools,new LinearLayout.LayoutParams(0,-1,1));tools.setOnClickListener(v->careerTools.open());
-        Button share=new Button(this);share.setText("Share");share.setAllCaps(false);bar.addView(share,new LinearLayout.LayoutParams(-2,-1));share.setOnClickListener(v->sharePublic());
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER);bar.setPadding(dp(8),0,dp(8),0);bar.setBackgroundColor(Color.rgb(235,245,243));shell.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
+        ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.jobmvn_logo);brand.setContentDescription("JobMVN");brand.setScaleType(ImageView.ScaleType.FIT_CENTER);bar.addView(brand,new LinearLayout.LayoutParams(dp(160),-1));
+        profileShare=new Button(this);profileShare.setText("Share App / ऐप शेयर करें");profileShare.setAllCaps(false);profileShare.setVisibility(View.GONE);shell.addView(profileShare,new LinearLayout.LayoutParams(-1,dp(48)));profileShare.setOnClickListener(v->{if(web!=null&&RoutePolicy.isProfileSharePage(web.getUrl()))shareApp();});
         web = new WebView(this); shell.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false);
@@ -74,15 +74,18 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon) {
                 if (!RoutePolicy.isCandidate(url)) { v.stopLoading(); if(RoutePolicy.isGoogleAuth(url))route(url); v.loadUrl(HOME); return; }
+                updateProfileShare(url);
                 resumeSave.onNavigation();lastPage=url; failed=false; pageReady=false; pageGeneration++; if(!firstLoad)showSplash(false); progress.setVisibility(View.VISIBLE);
             }
             @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
+                updateProfileShare(url);
                 if (RoutePolicy.isSite(url) && !RoutePolicy.isCandidate(url)) { v.stopLoading(); v.loadUrl(HOME); toast("Candidate app only"); }
                 else if (RoutePolicy.isCandidate(url)) lastPage=url;
             }
             @Override public void onPageFinished(WebView v,String url) {
                 progress.setVisibility(View.GONE);
                 if(failed || !RoutePolicy.isCandidate(url) || !url.equals(v.getUrl()))return;
+                updateProfileShare(url);
                 final int generation=pageGeneration;
                 // Remove role-only links from the candidate UI. Backend role policies remain authoritative.
                 if (RoutePolicy.isCandidate(url)) v.evaluateJavascript("(function(){function hide(){document.querySelectorAll('a[href]').forEach(a=>{try{const u=new URL(a.href,location.origin);if(u.origin===location.origin&&/^\\/(admin|recruiter|employer|ai-training)(\\/|$)/i.test(u.pathname))a.hidden=true;}catch(e){}})}hide();if(!window.__jmvCandidateObserver){window.__jmvCandidateObserver=new MutationObserver(hide);window.__jmvCandidateObserver.observe(document.documentElement,{childList:true,subtree:true});}})();",null);
@@ -138,7 +141,8 @@ public class MainActivity extends Activity {
         else {ImageView img=new ImageView(this);img.setImageResource(R.drawable.jobmvn_logo);img.setScaleType(ImageView.ScaleType.FIT_CENTER);img.setContentDescription("JobMVN");overlay.addView(img,new LinearLayout.LayoutParams(dp(244),dp(120)));}
     }
     private void showError(String message){stopWelcome();failed=true;pageReady=false;splashDone=true;progress.setVisibility(View.GONE);overlay.removeAllViews();TextView t=new TextView(this);t.setText(message);t.setTextSize(16);t.setGravity(Gravity.CENTER);overlay.addView(t);Button retry=new Button(this);retry.setText("Retry / फिर कोशिश करें");retry.setOnClickListener(v->{if(web==null){recreate();return;}showSplash(false);web.loadUrl(RoutePolicy.isCandidate(lastPage)?lastPage:HOME);});overlay.addView(retry);Button home=new Button(this);home.setText("Home / होम");home.setOnClickListener(v->{if(web==null){recreate();return;}showSplash(false);web.loadUrl(HOME);});overlay.addView(home);Button offline=new Button(this);offline.setText("Offline career tools / ऑफलाइन टूल्स");offline.setOnClickListener(v->careerTools.open());overlay.addView(offline);overlay.setVisibility(View.VISIBLE);}
-    private void sharePublic(){String u=RoutePolicy.publicShareURL(web==null?null:web.getUrl());if(u.isEmpty()){toast("Only public job and career pages can be shared.");return;}Intent intent=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"JobMVN – Multiple Vacancy Network\n"+u);startActivity(Intent.createChooser(intent,"Share JobMVN"));}
+    private void updateProfileShare(String url){if(profileShare!=null)profileShare.setVisibility(RoutePolicy.isProfileSharePage(url)?View.VISIBLE:View.GONE);}
+    private void shareApp(){Intent intent=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"JobMVN – Multiple Vacancy Network\n"+HOME);startActivity(Intent.createChooser(intent,"Share JobMVN"));}
     private boolean route(String value){
         if(RoutePolicy.isCandidate(value))return false;
         if(RoutePolicy.isSite(value)){toast("This section is not available in the candidate app.");return true;}
